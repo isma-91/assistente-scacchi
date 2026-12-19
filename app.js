@@ -12,7 +12,8 @@ let corrente = null;   // { id, inizio, colore, mosse[] }
 let gioco = new Chess();
 let scelta = null;     // casa del pezzo selezionato
 let vista = null;      // { partita, i } quando si guarda lo storico
-let linee = [];        // suggerimenti di Stockfish
+let linee = [];        // suggerimenti di Stockfish, in ordine
+let scelto = 0;        // consiglio evidenziato sulla scacchiera
 
 // ---------- Salvataggio ----------
 function salva() {
@@ -54,6 +55,7 @@ function tocca_a_me() { return !vista && !gioco.isGameOver() && gioco.turn() ===
 
 function analizza() {
   linee = [];
+  scelto = 0;
   if (cercando) { rilancia = true; motore.postMessage('stop'); }
   else avvia();
 }
@@ -141,39 +143,53 @@ function disegnaScacchiera() {
     }
   }
   $('#scacchiera').replaceChildren(...caselle);
+  disegnaFrecce(); // le case nuove perdono l'evidenziazione del consiglio
 }
 
+// Evidenzia sulla scacchiera solo il consiglio scelto: freccia e case di partenza e arrivo.
 function disegnaFrecce() {
-  const svg = $('#frecce');
-  const colori = ['#4f9d69', '#4f9d6999', '#4f9d6966'];
-  svg.innerHTML = linee.slice(0, 3).map((l, i) => {
-    if (!l) return '';
-    const [x1, y1] = xy(l.pv[0].slice(0, 2));
-    const [x2, y2] = xy(l.pv[0].slice(2, 4));
-    return `<line x1="${x1 + .5}" y1="${y1 + .5}" x2="${x2 + .5}" y2="${y2 + .5}" stroke="${colori[i]}" stroke-width="${.18 - i * .04}" stroke-linecap="round" marker-end="url(#punta${i})"/>`;
-  }).join('') + colori.map((c, i) =>
-    `<marker id="punta${i}" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="2.4" markerHeight="2.4" orient="auto"><path d="M0 0L10 5L0 10z" fill="${c}"/></marker>`).join('');
+  document.querySelectorAll('.casa.consiglio').forEach((c) => c.classList.remove('consiglio'));
+  const l = tocca_a_me() ? linee[scelto] : null;
+  if (!l) { $('#frecce').innerHTML = ''; return; }
+  const da = l.pv[0].slice(0, 2), a = l.pv[0].slice(2, 4);
+  for (const c of [da, a]) document.querySelector(`.casa[aria-label="${c}"]`)?.classList.add('consiglio');
+  const [x1, y1] = xy(da), [x2, y2] = xy(a);
+  // La linea si ferma prima del centro della casa d'arrivo, così la punta non copre il pezzo.
+  const lung = Math.hypot(x2 - x1, y2 - y1), k = (lung - .32) / lung;
+  $('#frecce').innerHTML = `<marker id="punta" viewBox="0 0 10 10" refX="2" refY="5" markerWidth="2.6" markerHeight="2.6" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e2b04a"/></marker>`
+    + `<line x1="${x1 + .5}" y1="${y1 + .5}" x2="${x1 + .5 + (x2 - x1) * k}" y2="${y1 + .5 + (y2 - y1) * k}" stroke="#e2b04a" stroke-opacity=".9" stroke-width=".16" stroke-linecap="round" marker-end="url(#punta)"/>`;
 }
 
 function disegnaConsigli() {
   const ol = $('#consigli');
   if (!tocca_a_me()) { ol.replaceChildren(); disegnaFrecce(); return; }
-  ol.innerHTML = linee.filter(Boolean).map((l) => {
+  ol.innerHTML = linee.map((l, i) => {
+    if (!l) return '';
     const [prima, ...seguito] = uciInSan(gioco.fen(), l.pv).map(italiano);
-    return `<li><span class="mossa">${prima ?? '?'}</span><span class="punti">${testoPunteggio(l)}</span><span class="seguito">${seguito.join(' ')}</span></li>`;
-  }).join('') || '<li>Sto pensando…</li>';
+    return `<li data-n="${i}" class="${i === scelto ? 'sel' : ''}" aria-selected="${i === scelto}"><span class="rango">${i + 1}</span>`
+      + `<span class="mossa">${prima ?? '?'}</span><span class="punti">${testoPunteggio(l)}</span>`
+      + `<span class="seguito">${seguito.length ? 'poi ' + seguito.join(' ') : ''}</span></li>`;
+  }).join('') || '<li class="attesa">Sto pensando…</li>';
   if (linee[0]) $('#barra-pieno').style.height = quota(linee[0]) * 100 + '%';
   disegnaFrecce();
 }
+
+// pointerdown e non click: la lista si ridisegna mentre Stockfish pensa e un click a metà andrebbe perso.
+$('#consigli').addEventListener('pointerdown', (e) => {
+  const li = e.target.closest('li[data-n]');
+  if (!li) return;
+  scelto = Number(li.dataset.n);
+  disegnaConsigli();
+});
 
 function disegnaStato() {
   const pos = posizione();
   let t;
   if (pos.isGameOver()) t = 'Partita finita: ' + esito(pos) + (pos.isCheckmate() ? ' (scacco matto)' : '');
   else if (vista) t = `Mossa ${vista.i} di ${vista.partita.mosse.length}`;
-  else if (tocca_a_me()) t = 'Tocca a te. Le mosse migliori, con il vantaggio per te in pedoni:';
-  else t = "Tocca all'avversario: inserisci la sua mossa sulla scacchiera.";
-  if (!vista && pos.inCheck() && !pos.isGameOver()) t = 'Scacco! ' + t;
+  else if (tocca_a_me()) t = 'Tocca a te. Scegli un consiglio per vederlo sulla scacchiera';
+  else t = "Tocca all'avversario: inserisci la sua mossa";
+  if (!vista && pos.inCheck() && !pos.isGameOver()) t = 'Scacco. ' + t;
   $('#stato').textContent = t;
 }
 
