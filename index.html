@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Nessuna richiesta verso altri domini: tutto arriva da questa cartella. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'">
+<meta name="theme-color" content="#1d1f21">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scacchi">
+<title>Assistente scacchi</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<header>
+  <h1>Assistente scacchi</h1>
+  <nav>
+    <button id="btn-nuova">Nuova partita</button>
+    <button id="btn-storico">Storico</button>
+  </nav>
+</header>
+
+<main>
+  <div id="vista-bar" hidden>
+    <span id="vista-titolo"></span>
+    <button id="vista-prima" aria-label="Mossa precedente">&#8249;</button>
+    <button id="vista-dopo" aria-label="Mossa successiva">&#8250;</button>
+    <button id="vista-esci">Torna alla partita</button>
+  </div>
+
+  <div class="tavolo">
+    <div id="barra" aria-hidden="true"><div id="barra-pieno"></div></div>
+    <div id="scacchiera-box">
+      <div id="scacchiera" role="grid" aria-label="Scacchiera"></div>
+      <svg id="frecce" viewBox="0 0 8 8" aria-hidden="true"></svg>
+    </div>
+  </div>
+
+  <p id="stato" aria-live="polite"></p>
+  <ol id="consigli"></ol>
+
+  <div class="comandi">
+    <button id="btn-annulla">Annulla mossa</button>
+    <label>Riflessione
+      <select id="tempo">
+        <option value="1000">Veloce (1 s)</option>
+        <option value="3000" selected>Normale (3 s)</option>
+        <option value="6000">Profonda (6 s)</option>
+      </select>
+    </label>
+  </div>
+
+  <h2>Mosse</h2>
+  <ol id="mosse"></ol>
+</main>
+
+<dialog id="dlg-nuova">
+  <h2>Nuova partita</h2>
+  <p>Con che colore giochi?</p>
+  <div class="scelte">
+    <button value="w">Bianco</button>
+    <button value="b">Nero</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-promo">
+  <h2>Promozione</h2>
+  <div class="scelte" id="promo-scelte"></div>
+</dialog>
+
+<dialog id="dlg-storico">
+  <h2>Storico partite</h2>
+  <ul id="lista-partite"></ul>
+  <button id="storico-chiudi">Chiudi</button>
+</dialog>
+</body>
+</html>
