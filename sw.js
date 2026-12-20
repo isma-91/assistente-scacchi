@@ -1,6 +1,6 @@
 // Tiene in memoria tutti i file: dopo la prima apertura la pagina funziona senza rete.
 // Cambia il numero di versione a ogni modifica dei file, o i telefoni terranno la vecchia.
-const VERSIONE = 'scacchi-v4';
+const VERSIONE = 'scacchi-v5';
 const FILE = [
   './', 'index.html', 'style.css', 'app.js', 'logica.js', 'manifest.json', 'icon.svg', 'icon-180.png', 'icon-512.png',
   'lib/chess.js', 'lib/stockfish-19-lite-single.js', 'lib/stockfish-19-lite-single.wasm',

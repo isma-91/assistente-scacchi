@@ -52,6 +52,14 @@ motore.postMessage('uci');
 motore.postMessage('setoption name MultiPV value 3');
 
 function finita() { return gioco.isGameOver() || !!corrente.fine; }
+
+// Partita a cui si può dare un esito: quella in corso, o una dello storico guardata sull'ultima mossa.
+function daChiudere() {
+  if (!vista) return finita() ? null : corrente;
+  const p = vista.partita;
+  if (vista.i !== p.mosse.length || p.fine || ricostruisci(p.mosse).isGameOver()) return null;
+  return p;
+}
 function tocca_a_me() { return !vista && !finita() && gioco.turn() === corrente.colore; }
 
 function analizza() {
@@ -216,7 +224,7 @@ function aggiorna() {
   }
   $('#barra').style.visibility = vista ? 'hidden' : 'visible';
   $('#btn-annulla').disabled = !!vista;
-  $('#btn-fine').disabled = !!vista || finita();
+  $('#btn-fine').disabled = !daChiudere();
   disegnaScacchiera();
   disegnaStato();
   disegnaMosse();
@@ -288,10 +296,16 @@ $('#dlg-fine').onclick = (e) => {
   const v = e.target.closest('button')?.value;
   if (v === undefined) return;
   $('#dlg-fine').close();
-  if (!['vinta', 'persa', 'patta'].includes(v)) return;
-  corrente.fine = v;
+  const p = daChiudere();
+  if (!p || !['vinta', 'persa', 'patta'].includes(v)) return;
+  p.fine = v;
+  if (p.id === corrente.id) { corrente.fine = v; salva(); }
+  else {
+    // Partita vecchia dello storico: si aggiorna solo la sua voce.
+    p.esito = risultato(ricostruisci(p.mosse), p.colore, v);
+    localStorage.setItem(CHIAVE, JSON.stringify(partite));
+  }
   scelta = null;
-  salva();
   aggiorna();
 };
 $('#vista-prima').onclick = () => sposta(-1);
