@@ -44,7 +44,10 @@
   <ol id="consigli"></ol>
 
   <div class="comandi">
-    <button id="btn-annulla">Annulla mossa</button>
+    <div class="gruppo">
+      <button id="btn-annulla">Annulla mossa</button>
+      <button id="btn-fine">Fine partita</button>
+    </div>
     <label>Riflessione
       <select id="tempo">
         <option value="1000">Veloce (1 s)</option>
@@ -64,6 +67,17 @@
   <div class="scelte">
     <button value="w">Bianco</button>
     <button value="b">Nero</button>
+  </div>
+</dialog>
+
+<dialog id="dlg-fine">
+  <h2>Fine partita</h2>
+  <p>Come è finita?</p>
+  <div class="scelte colonna">
+    <button value="vinta">Ho vinto · l'avversario abbandona</button>
+    <button value="persa">Ho perso · abbandono io</button>
+    <button value="patta">Patta d'accordo</button>
+    <button value="" class="secondario">Annulla</button>
   </div>
 </dialog>
 

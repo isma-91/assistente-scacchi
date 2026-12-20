@@ -50,8 +50,11 @@ export function ricostruisci(mosse, fino = mosse.length) {
   return c;
 }
 
-export function esito(c) {
-  if (c.isCheckmate()) return c.turn() === 'w' ? 'Vince il Nero' : 'Vince il Bianco';
+// Esito dal punto di vista di chi usa l'app. fine: 'vinta' | 'persa' | 'patta' se dichiarato a mano.
+const A_MANO = { vinta: 'Vinta per abbandono', persa: 'Persa per abbandono', patta: "Patta d'accordo" };
+export function risultato(c, colore, fine) {
+  if (fine) return A_MANO[fine];
+  if (c.isCheckmate()) return c.turn() === colore ? 'Persa per scacco matto' : 'Vinta per scacco matto';
   if (c.isDraw()) return 'Patta';
   return 'In corso';
 }

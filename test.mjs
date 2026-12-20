@@ -1,6 +1,6 @@
 // Autoverifica della logica: node test.mjs
 import assert from 'node:assert/strict';
-import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, esito, italiano } from './logica.js';
+import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano } from './logica.js';
 
 assert.equal(italiano('Nf3'), 'Cf3');
 assert.equal(italiano('Rxe8+'), 'Txe8+');
@@ -30,8 +30,12 @@ assert.equal(quota({ cp: 0 }), 0.5);
 assert.ok(quota({ cp: 300 }) > 0.7 && quota({ cp: -300 }) < 0.3);
 
 const matto = ricostruisci(['f3', 'e5', 'g4', 'Qh4#']);
-assert.equal(esito(matto), 'Vince il Nero');
-assert.equal(esito(ricostruisci(['e4'])), 'In corso');
+assert.equal(risultato(matto, 'b'), 'Vinta per scacco matto');   // giocavo col Nero
+assert.equal(risultato(matto, 'w'), 'Persa per scacco matto');
+assert.equal(risultato(ricostruisci(['e4']), 'w'), 'In corso');
+assert.equal(risultato(ricostruisci(['e4']), 'w', 'vinta'), 'Vinta per abbandono');
+assert.equal(risultato(ricostruisci(['e4']), 'b', 'persa'), 'Persa per abbandono');
+assert.equal(risultato(ricostruisci(['e4']), 'w', 'patta'), "Patta d'accordo");
 assert.equal(ricostruisci(['e4', 'e5', 'Nf3'], 1).history().length, 1);
 
 console.log('OK, tutti i controlli passano');

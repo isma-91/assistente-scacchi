@@ -1,5 +1,5 @@
 import { Chess } from './lib/chess.js';
-import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, esito, italiano } from './logica.js';
+import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano } from './logica.js';
 
 const $ = (s) => document.querySelector(s);
 const LETTERE = 'abcdefgh';
@@ -8,7 +8,7 @@ const CHIAVE = 'scacchi.partite';
 
 // Stato
 let partite = JSON.parse(localStorage.getItem(CHIAVE) || '[]');
-let corrente = null;   // { id, inizio, colore, mosse[] }
+let corrente = null;   // { id, inizio, colore, mosse[], fine? } fine: 'vinta' | 'persa' | 'patta' dichiarato a mano
 let gioco = new Chess();
 let scelta = null;     // casa del pezzo selezionato
 let vista = null;      // { partita, i } quando si guarda lo storico
@@ -19,7 +19,7 @@ let scelto = 0;        // consiglio evidenziato sulla scacchiera
 function salva() {
   partite = partite.filter((p) => p.id !== corrente.id);
   // Una partita senza mosse non finisce nello storico.
-  if (corrente.mosse.length) partite.unshift({ ...corrente, esito: esito(gioco) });
+  if (corrente.mosse.length) partite.unshift({ ...corrente, esito: risultato(gioco, corrente.colore, corrente.fine) });
   localStorage.setItem(CHIAVE, JSON.stringify(partite));
   localStorage.setItem('scacchi.corrente', JSON.stringify(corrente));
 }
@@ -51,7 +51,8 @@ motore.onmessage = (e) => {
 motore.postMessage('uci');
 motore.postMessage('setoption name MultiPV value 3');
 
-function tocca_a_me() { return !vista && !gioco.isGameOver() && gioco.turn() === corrente.colore; }
+function finita() { return gioco.isGameOver() || !!corrente.fine; }
+function tocca_a_me() { return !vista && !finita() && gioco.turn() === corrente.colore; }
 
 function analizza() {
   linee = [];
@@ -78,7 +79,7 @@ function gioca(m) {
 }
 
 function clic(casa) {
-  if (vista || gioco.isGameOver()) return;
+  if (vista || finita()) return;
   if (scelta) {
     const possibili = gioco.moves({ square: scelta, verbose: true }).filter((m) => m.to === casa);
     if (possibili.length) {
@@ -184,12 +185,15 @@ $('#consigli').addEventListener('pointerdown', (e) => {
 
 function disegnaStato() {
   const pos = posizione();
+  const p = vista ? vista.partita : corrente;
+  // L'esito dichiarato a mano vale solo sull'ultima mossa della partita.
+  const fine = !vista || vista.i === p.mosse.length ? p.fine : null;
   let t;
-  if (pos.isGameOver()) t = 'Partita finita: ' + esito(pos) + (pos.isCheckmate() ? ' (scacco matto)' : '');
+  if (pos.isGameOver() || fine) t = 'Partita finita: ' + risultato(pos, p.colore, fine).toLowerCase();
   else if (vista) t = `Mossa ${vista.i} di ${vista.partita.mosse.length}`;
   else if (tocca_a_me()) t = 'Tocca a te. Scegli un consiglio per vederlo sulla scacchiera';
   else t = "Tocca all'avversario: inserisci la sua mossa";
-  if (!vista && pos.inCheck() && !pos.isGameOver()) t = 'Scacco. ' + t;
+  if (!vista && pos.inCheck() && !finita()) t = 'Scacco. ' + t;
   $('#stato').textContent = t;
 }
 
@@ -212,6 +216,7 @@ function aggiorna() {
   }
   $('#barra').style.visibility = vista ? 'hidden' : 'visible';
   $('#btn-annulla').disabled = !!vista;
+  $('#btn-fine').disabled = !!vista || finita();
   disegnaScacchiera();
   disegnaStato();
   disegnaMosse();
@@ -270,8 +275,21 @@ $('#dlg-nuova').onclick = (e) => {
 $('#btn-storico').onclick = apriStorico;
 $('#storico-chiudi').onclick = () => $('#dlg-storico').close();
 $('#btn-annulla').onclick = () => {
+  // Dopo un esito dichiarato per sbaglio, il primo Annulla riapre la partita.
+  if (corrente.fine) { delete corrente.fine; salva(); aggiorna(); return; }
   if (!gioco.undo()) return;
   corrente.mosse = gioco.history();
+  scelta = null;
+  salva();
+  aggiorna();
+};
+$('#btn-fine').onclick = () => $('#dlg-fine').showModal();
+$('#dlg-fine').onclick = (e) => {
+  const v = e.target.closest('button')?.value;
+  if (v === undefined) return;
+  $('#dlg-fine').close();
+  if (!['vinta', 'persa', 'patta'].includes(v)) return;
+  corrente.fine = v;
   scelta = null;
   salva();
   aggiorna();
