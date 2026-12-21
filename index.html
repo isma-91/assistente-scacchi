@@ -43,6 +43,17 @@
   <p id="stato" aria-live="polite"></p>
   <ol id="consigli"></ol>
 
+  <div id="livello-bar">
+    <span class="etichetta">Livello</span>
+    <div class="livelli" role="group" aria-label="Livello dei consigli">
+      <button data-livello="100" title="La mossa migliore">100</button>
+      <button data-livello="50" title="Una mossa buona, ma non la migliore">50</button>
+      <button data-livello="0" title="Da dilettante, con qualche errore">0</button>
+      <button data-livello="auto" title="Decide l'app partita per partita, guardando lo storico">Auto</button>
+    </div>
+    <span id="livello-nota"></span>
+  </div>
+
   <div class="comandi">
     <div class="gruppo">
       <button id="btn-annulla">Annulla mossa</button>
@@ -63,6 +74,14 @@
 
 <dialog id="dlg-nuova">
   <h2>Nuova partita</h2>
+  <p>Livello dei consigli</p>
+  <div class="livelli" id="nuova-livello" role="group" aria-label="Livello dei consigli">
+    <button data-livello="100">100</button>
+    <button data-livello="50">50</button>
+    <button data-livello="0">0</button>
+    <button data-livello="auto">Auto</button>
+  </div>
+  <p class="aiuto">100 la migliore · 50 buona ma non la migliore · 0 da dilettante · Auto decide l'app guardando lo storico</p>
   <p>Con che colore giochi?</p>
   <div class="scelte">
     <button value="w">Bianco</button>
@@ -88,6 +107,7 @@
 
 <dialog id="dlg-storico">
   <h2>Storico partite</h2>
+  <div id="riepilogo-storico"></div>
   <ul id="lista-partite"></ul>
   <button id="storico-chiudi">Chiudi</button>
 </dialog>

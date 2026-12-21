@@ -1,6 +1,6 @@
 // Autoverifica della logica: node test.mjs
 import assert from 'node:assert/strict';
-import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano } from './logica.js';
+import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano, valore, scegliMossa, livelloAuto, tipoEsito, riepilogo } from './logica.js';
 
 assert.equal(italiano('Nf3'), 'Cf3');
 assert.equal(italiano('Rxe8+'), 'Txe8+');
@@ -37,5 +37,63 @@ assert.equal(risultato(ricostruisci(['e4']), 'w', 'vinta'), 'Vinta per abbandono
 assert.equal(risultato(ricostruisci(['e4']), 'b', 'persa'), 'Persa per abbandono');
 assert.equal(risultato(ricostruisci(['e4']), 'w', 'patta'), "Patta d'accordo");
 assert.equal(ricostruisci(['e4', 'e5', 'Nf3'], 1).history().length, 1);
+
+// ---------- Livelli ----------
+const fisso = (...v) => { let k = 0; return () => v[k++ % v.length]; };   // numeri "a caso" decisi dal test
+const L = (...cp) => cp.map((c) => (typeof c === 'object' ? c : { cp: c, pv: ['e2e4'] }));
+
+assert.equal(valore({ mate: 1 }) > valore({ mate: 3 }), true);
+assert.equal(valore({ mate: -1 }) < valore({ mate: -5 }), true);
+assert.equal(valore({ mate: -5 }) < valore({ cp: -2000 }), true);
+
+// 100: sempre la migliore
+assert.equal(scegliMossa(L(50, 40, 30), 100, fisso(0.9)), 0);
+// 50: con 0.1 (<0.25) dà la migliore
+assert.equal(scegliMossa(L(50, 40, 30), 50, fisso(0.1)), 0);
+// 50: altrimenti una diversa entro 0,7 pedoni
+for (const r of [0.3, 0.5, 0.99]) {
+  const i = scegliMossa(L(50, 40, 30, -100, -300), 50, fisso(0.5, r));
+  assert.ok(i === 1 || i === 2, `50 con ${r} -> ${i}`);
+}
+// 50: una sola mossa buona -> quella
+assert.equal(scegliMossa(L(100, -200, -300), 50, fisso(0.9, 0.5)), 0);
+// 50 e 0: matto in mano -> si dà
+assert.equal(scegliMossa(L({ mate: 2, pv: [] }, 300), 50, fisso(0.9, 0.5)), 0);
+assert.equal(scegliMossa(L({ mate: 2, pv: [] }, 300), 0, fisso(0.1, 0.5)), 0);
+// 50: mai una mossa che fa subire matto
+assert.equal(scegliMossa(L(0, { mate: -3, pv: [] }), 50, fisso(0.9, 0.5)), 0);
+
+// 0: errore (0.1 < 1/3) fra 0,5 e 2 pedoni
+for (const r of [0, 0.5, 0.99]) {
+  const i = scegliMossa(L(100, 80, 40, -20, -150, -400, -900), 0, fisso(0.1, r));
+  assert.ok(i === 2 || i === 3, `errore con ${r} -> ${i}`);   // perdite 0,6 e 1,2 pedoni
+}
+// 0: errore richiesto ma nessuno fra 0,5 e 2 -> il più grosso entro 2,5 pedoni
+assert.equal(scegliMossa(L(100, 90, -140, -500), 0, fisso(0.1, 0.5)), 2);   // perdita 2,4: sotto il tetto
+// 0: mai oltre 2,5 pedoni
+assert.equal(scegliMossa(L(100, -300, -600), 0, fisso(0.1, 0.5)), 0);
+// 0: mossa normale (0.9) -> entro mezzo pedone e non la migliore
+for (const r of [0, 0.5, 0.99]) {
+  const i = scegliMossa(L(100, 80, 60, -100), 0, fisso(0.9, r));
+  assert.ok(i === 1 || i === 2, `normale con ${r} -> ${i}`);
+}
+// linee con buchi (Stockfish non ha ancora mandato tutte le righe)
+assert.equal(scegliMossa([undefined, { cp: 10, pv: [] }], 50, fisso(0.9, 0.5)), 1);
+
+// Auto
+const P = (...e) => e.map((esito, k) => ({ id: k + 1, esito }));
+assert.equal(livelloAuto(P('Vinta per scacco matto', 'Vinta per abbandono', 'Vinta per scacco matto')), 0);
+assert.equal(livelloAuto(P('Vinta per scacco matto', 'Patta', 'Vinta per scacco matto', 'Vinta')), 50);
+assert.equal(livelloAuto(P('In corso', 'Vinta', 'Vinta', 'Vinta')), 0);         // quella a metà non conta
+assert.equal(livelloAuto(P('Vinta', 'Vinta', 'Vinta'), 1), 50);                 // la partita in corso si esclude
+assert.equal(livelloAuto([]), 50);
+
+// Riepilogo
+assert.equal(tipoEsito("Patta d'accordo"), 'patta');
+assert.equal(tipoEsito('In corso'), null);
+const rr = riepilogo([{ esito: 'Vinta', livello: 0 }, { esito: 'Persa per abbandono', livello: 0 }, { esito: 'Vinta' }, { esito: 'In corso', livello: 50 }]);
+assert.deepEqual(rr.totale, { vinta: 2, persa: 1, patta: 0 });
+assert.deepEqual(rr.livelli[0], { vinta: 1, persa: 1, patta: 0 });
+assert.deepEqual(rr.livelli[100], { vinta: 1, persa: 0, patta: 0 });
 
 console.log('OK, tutti i controlli passano');

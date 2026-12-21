@@ -1,5 +1,5 @@
 import { Chess } from './lib/chess.js';
-import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano } from './logica.js';
+import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano, MULTIPV, scegliMossa, livelloAuto, tipoEsito, riepilogo } from './logica.js';
 
 const $ = (s) => document.querySelector(s);
 const LETTERE = 'abcdefgh';
@@ -13,7 +13,23 @@ let gioco = new Chess();
 let scelta = null;     // casa del pezzo selezionato
 let vista = null;      // { partita, i } quando si guarda lo storico
 let linee = [];        // suggerimenti di Stockfish, in ordine
-let scelto = 0;        // consiglio evidenziato sulla scacchiera
+let scelto = 0;        // consiglio evidenziato sulla scacchiera (livello 100)
+let consiglio = null;  // livelli 50 e 0: indice della mossa scelta, fissato a fine calcolo
+let preferito = localStorage.getItem('scacchi.livello') || '100';   // '100' | '50' | '0' | 'auto'
+
+// ---------- Livello ----------
+// Livello in uso nella partita; le partite di prima dei livelli erano a 100.
+function livello() { return corrente.livello ?? 100; }
+function effettivo(pref) { return pref === 'auto' ? livelloAuto(partite, corrente?.id) : Number(pref); }
+
+function cambiaLivello(pref) {
+  preferito = pref;
+  localStorage.setItem('scacchi.livello', pref);
+  corrente.livello = effettivo(pref);
+  corrente.auto = pref === 'auto';
+  salva();
+  aggiorna();
+}
 
 // ---------- Salvataggio ----------
 function salva() {
@@ -26,6 +42,8 @@ function salva() {
 
 function nuovaPartita(colore) {
   corrente = { id: Date.now(), inizio: new Date().toISOString(), colore, mosse: [] };
+  corrente.livello = effettivo(preferito);
+  corrente.auto = preferito === 'auto';
   gioco = new Chess();
   scelta = null;
   vista = null;
@@ -42,14 +60,15 @@ motore.onmessage = (e) => {
   const riga = String(e.data);
   if (riga.startsWith('bestmove')) {
     cercando = false;
-    if (rilancia) { rilancia = false; avvia(); }
+    if (rilancia) { rilancia = false; avvia(); return; }
+    // Livelli 50 e 0: la mossa si sceglie una volta sola, a calcolo finito, così non salta mentre Stockfish pensa.
+    if (livello() !== 100 && tocca_a_me() && linee.length) { consiglio = scegliMossa(linee, livello()); disegnaConsigli(); }
     return;
   }
   const l = rilancia ? null : leggiInfo(riga);
   if (l) { linee[l.n - 1] = l; disegnaConsigli(); }
 };
 motore.postMessage('uci');
-motore.postMessage('setoption name MultiPV value 3');
 
 function finita() { return gioco.isGameOver() || !!corrente.fine; }
 
@@ -65,6 +84,7 @@ function tocca_a_me() { return !vista && !finita() && gioco.turn() === corrente.
 function analizza() {
   linee = [];
   scelto = 0;
+  consiglio = null;
   if (cercando) { rilancia = true; motore.postMessage('stop'); }
   else avvia();
 }
@@ -72,7 +92,9 @@ function analizza() {
 function avvia() {
   if (!tocca_a_me()) return;
   linee = [];
+  consiglio = null;
   cercando = true;
+  motore.postMessage('setoption name MultiPV value ' + MULTIPV[livello()]);
   motore.postMessage('position fen ' + gioco.fen());
   motore.postMessage('go movetime ' + $('#tempo').value);
 }
@@ -158,7 +180,7 @@ function disegnaScacchiera() {
 // Evidenzia sulla scacchiera solo il consiglio scelto: freccia e case di partenza e arrivo.
 function disegnaFrecce() {
   document.querySelectorAll('.casa.consiglio').forEach((c) => c.classList.remove('consiglio'));
-  const l = tocca_a_me() ? linee[scelto] : null;
+  const l = consiglioMostrato();
   if (!l) { $('#frecce').innerHTML = ''; return; }
   const da = l.pv[0].slice(0, 2), a = l.pv[0].slice(2, 4);
   for (const c of [da, a]) document.querySelector(`.casa[aria-label="${c}"]`)?.classList.add('consiglio');
@@ -169,16 +191,31 @@ function disegnaFrecce() {
     + `<line x1="${x1 + .5}" y1="${y1 + .5}" x2="${x1 + .5 + (x2 - x1) * k}" y2="${y1 + .5 + (y2 - y1) * k}" stroke="#e2b04a" stroke-opacity=".9" stroke-width=".16" stroke-linecap="round" marker-end="url(#punta)"/>`;
 }
 
+// La riga evidenziata sulla scacchiera: a 100 quella toccata, a 50 e 0 l'unica scelta (solo a calcolo finito).
+function consiglioMostrato() {
+  if (!tocca_a_me()) return null;
+  if (livello() === 100) return linee[scelto];
+  return consiglio === null ? null : linee[consiglio];
+}
+
+function voce(l, i, sel, rango) {
+  const [prima, ...seguito] = uciInSan(gioco.fen(), l.pv).map(italiano);
+  return `<li${i === null ? '' : ` data-n="${i}"`} class="${sel ? 'sel' : ''}" aria-selected="${sel}"><span class="rango">${rango}</span>`
+    + `<span class="mossa">${prima ?? '?'}</span><span class="punti">${testoPunteggio(l)}</span>`
+    + `<span class="seguito">${seguito.length ? 'poi ' + seguito.join(' ') : ''}</span></li>`;
+}
+
 function disegnaConsigli() {
   const ol = $('#consigli');
   if (!tocca_a_me()) { ol.replaceChildren(); disegnaFrecce(); return; }
-  ol.innerHTML = linee.map((l, i) => {
-    if (!l) return '';
-    const [prima, ...seguito] = uciInSan(gioco.fen(), l.pv).map(italiano);
-    return `<li data-n="${i}" class="${i === scelto ? 'sel' : ''}" aria-selected="${i === scelto}"><span class="rango">${i + 1}</span>`
-      + `<span class="mossa">${prima ?? '?'}</span><span class="punti">${testoPunteggio(l)}</span>`
-      + `<span class="seguito">${seguito.length ? 'poi ' + seguito.join(' ') : ''}</span></li>`;
-  }).join('') || '<li class="attesa">Sto pensando…</li>';
+  if (livello() === 100) {
+    ol.innerHTML = linee.map((l, i) => (l ? voce(l, i, i === scelto, i + 1) : '')).join('')
+      || '<li class="attesa">Sto pensando…</li>';
+  } else {
+    // Un consiglio solo: con la classifica in vista la migliore sarebbe sempre lì.
+    const l = consiglioMostrato();
+    ol.innerHTML = l ? voce(l, null, true, '✓') : '<li class="attesa">Sto pensando…</li>';
+  }
   if (linee[0]) $('#barra-pieno').style.height = quota(linee[0]) * 100 + '%';
   disegnaFrecce();
 }
@@ -199,7 +236,7 @@ function disegnaStato() {
   let t;
   if (pos.isGameOver() || fine) t = 'Partita finita: ' + risultato(pos, p.colore, fine).toLowerCase();
   else if (vista) t = `Mossa ${vista.i} di ${vista.partita.mosse.length}`;
-  else if (tocca_a_me()) t = 'Tocca a te. Scegli un consiglio per vederlo sulla scacchiera';
+  else if (tocca_a_me()) t = livello() === 100 ? 'Tocca a te. Scegli un consiglio per vederlo sulla scacchiera' : 'Tocca a te';
   else t = "Tocca all'avversario: inserisci la sua mossa";
   if (!vista && pos.inCheck() && !finita()) t = 'Scacco. ' + t;
   $('#stato').textContent = t;
@@ -225,6 +262,7 @@ function aggiorna() {
   $('#barra').style.visibility = vista ? 'hidden' : 'visible';
   $('#btn-annulla').disabled = !!vista;
   $('#btn-fine').disabled = !daChiudere();
+  disegnaLivello();
   disegnaScacchiera();
   disegnaStato();
   disegnaMosse();
@@ -232,12 +270,54 @@ function aggiorna() {
   disegnaConsigli();
 }
 
+// Pulsanti del livello: segnano quello della partita in corso; in Auto dicono a quanto gioca questa partita.
+function disegnaLivello() {
+  $('#livello-bar').hidden = !!vista;
+  const attivo = corrente.auto ? 'auto' : String(livello());
+  document.querySelectorAll('#livello-bar button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.livello === attivo));
+  $('#livello-nota').textContent = corrente.auto ? `questa partita: ${livello()}` : '';
+}
+
 // ---------- Storico ----------
+const NOMI = { vinta: 'vinte', persa: 'perse', patta: 'patte' };
+function conteggio(c) {
+  const tot = c.vinta + c.persa + c.patta;
+  return Object.keys(NOMI).filter((k) => c[k]).map((k) => `${c[k]} ${c[k] === 1 ? k : NOMI[k]}`).join(' · ')
+    + (tot ? ` · ${Math.round((c.vinta / tot) * 100)}% vinte` : '');
+}
+
+function disegnaRiepilogo() {
+  const r = riepilogo(partite);
+  const t = r.totale, tot = t.vinta + t.persa + t.patta;
+  if (!tot) return '';
+  // Le larghezze si danno dopo, da JS: la CSP della pagina blocca gli attributi style nell'HTML.
+  const barra = Object.keys(NOMI).map((k) => (t[k] ? `<span class="${k}" data-peso="${t[k]}"></span>` : '')).join('');
+  const righe = [100, 50, 0].filter((lv) => conteggio(r.livelli[lv]))
+    .map((lv) => `<li><b>Livello ${lv}</b> ${conteggio(r.livelli[lv])}</li>`).join('');
+  return `<div class="ripartizione" aria-hidden="true">${barra}</div><p>${conteggio(t)}</p><ul class="per-livello">${righe}</ul>${disegnaAndamento()}`;
+}
+
+// Percentuale di vittorie nel tempo: con poche partite non dice niente, quindi compare da 20 partite concluse.
+function disegnaAndamento() {
+  const concluse = partite.filter((p) => tipoEsito(p.esito)).reverse();   // dalla più vecchia
+  if (concluse.length < 20) return '';
+  let vinte = 0;
+  const punti = concluse.map((p, k) => {
+    if (tipoEsito(p.esito) === 'vinta') vinte++;
+    return `${(k / (concluse.length - 1)) * 100},${100 - (vinte / (k + 1)) * 100}`;
+  }).join(' ');
+  return `<figure class="andamento"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="Percentuale di vittorie nel tempo">`
+    + `<line x1="0" y1="50" x2="100" y2="50"/><polyline points="${punti}"/></svg><figcaption>% di vittorie nel tempo · la riga in mezzo è il 50%</figcaption></figure>`;
+}
+
 function apriStorico() {
+  $('#riepilogo-storico').innerHTML = disegnaRiepilogo();
+  document.querySelectorAll('.ripartizione span').forEach((s) => { s.style.flexGrow = s.dataset.peso; });
   const ul = $('#lista-partite');
   ul.innerHTML = partite.map((p) => {
     const d = new Date(p.inizio).toLocaleString('it-IT', { dateStyle: 'medium', timeStyle: 'short' });
-    return `<li><button class="apri" data-id="${p.id}">${d}<small>Giocavi col ${p.colore === 'w' ? 'Bianco' : 'Nero'} · ${p.mosse.length} mosse · ${p.esito}</small></button><button class="elimina" data-id="${p.id}" aria-label="Elimina">Elimina</button></li>`;
+    const lv = `livello ${p.auto ? 'Auto→' : ''}${p.livello ?? 100}`;
+    return `<li class="${tipoEsito(p.esito) ?? ''}"><button class="apri" data-id="${p.id}">${d}<small>Giocavi col ${p.colore === 'w' ? 'Bianco' : 'Nero'} · ${p.mosse.length} mosse · ${lv} · <span class="esito">${p.esito}</span></small></button><button class="elimina" data-id="${p.id}" aria-label="Elimina">Elimina</button></li>`;
   }).join('') || '<li>Ancora nessuna partita.</li>';
   $('#dlg-storico').showModal();
 }
@@ -274,7 +354,21 @@ function sposta(d) {
 
 // ---------- Comandi ----------
 $('#btn-nuova').onclick = () => $('#dlg-nuova').showModal();
+$('#btn-nuova').addEventListener('click', disegnaSceltaLivello);
+function disegnaSceltaLivello() {
+  document.querySelectorAll('#nuova-livello button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.livello === preferito));
+}
+$('#livello-bar').onclick = (e) => {
+  const b = e.target.closest('button[data-livello]');
+  if (b) cambiaLivello(b.dataset.livello);
+};
 $('#dlg-nuova').onclick = (e) => {
+  const lv = e.target.closest('button[data-livello]');
+  if (lv) {
+    preferito = lv.dataset.livello;
+    localStorage.setItem('scacchi.livello', preferito);
+    return disegnaSceltaLivello();
+  }
   const v = e.target.value;
   if (v !== 'w' && v !== 'b') return;
   $('#dlg-nuova').close();
@@ -323,6 +417,7 @@ if (salvata) {
 } else {
   corrente = { id: Date.now(), inizio: new Date().toISOString(), colore: 'w', mosse: [] };
   aggiorna();
+  disegnaSceltaLivello();
   $('#dlg-nuova').showModal();
 }
 

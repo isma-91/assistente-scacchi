@@ -105,6 +105,19 @@ button:disabled { opacity: .4; cursor: default; }
 #consigli li.sel .punti { color: var(--testo); }
 #consigli .seguito { color: var(--tenue); font-size: .85rem; }
 
+/* ---------- Livello ---------- */
+#livello-bar { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+#livello-bar[hidden] { display: none; }
+#livello-bar .etichetta, #livello-nota { color: var(--secondario); font-size: .95rem; }
+#livello-nota { font-variant-numeric: tabular-nums; }
+.livelli { display: flex; background: var(--superficie); border: 1px solid var(--filo); border-radius: 12px; padding: 3px; gap: 2px; }
+.livelli button { background: none; border: 0; border-radius: 9px; min-width: 52px; padding: 6px 12px; font-variant-numeric: tabular-nums; color: var(--secondario); }
+.livelli button:hover { background: var(--rialzo); color: var(--testo); }
+.livelli button[aria-pressed="true"] { background: var(--ottone); color: #1b1b1b; font-weight: 600; }
+#nuova-livello { margin-bottom: 4px; }
+#nuova-livello button { flex: 1; }
+dialog .aiuto { color: var(--tenue); font-size: .85rem; margin: 6px 0 16px; }
+
 /* ---------- Comandi e mosse ---------- */
 .comandi { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 16px; flex-wrap: wrap; }
 .comandi .gruppo { display: flex; gap: 8px; }
@@ -134,3 +147,25 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 #lista-partite li { display: flex; gap: 8px; align-items: center; border-bottom: 1px solid var(--filo); padding: 8px 0; }
 #lista-partite .apri { flex: 1; text-align: left; background: none; border: 0; padding: 4px 0; }
 #lista-partite small { display: block; color: var(--tenue); font-size: .85rem; }
+
+/* ---------- Esiti: verde vinte, rosso perse, neutro patte ---------- */
+:root { --vinta: #6fae5a; --persa: #d4604f; --patta: #8a8c86; }
+#lista-partite li.vinta, #lista-partite li.persa, #lista-partite li.patta { border-left: 4px solid; padding-left: 10px; }
+#lista-partite li.vinta { border-left-color: var(--vinta); }
+#lista-partite li.persa { border-left-color: var(--persa); }
+#lista-partite li.patta { border-left-color: var(--patta); }
+#lista-partite li.vinta .esito { color: var(--vinta); font-weight: 600; }
+#lista-partite li.persa .esito { color: var(--persa); font-weight: 600; }
+
+#riepilogo-storico p { margin: 8px 0 4px; font-variant-numeric: tabular-nums; }
+.ripartizione { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
+.ripartizione .vinta { background: var(--vinta); }
+.ripartizione .persa { background: var(--persa); }
+.ripartizione .patta { background: var(--patta); }
+.per-livello { list-style: none; padding: 0; margin: 0 0 12px; color: var(--secondario); font-size: .85rem; font-variant-numeric: tabular-nums; }
+.per-livello b { color: var(--testo); font-weight: 500; margin-right: 6px; }
+.andamento { margin: 0 0 16px; }
+.andamento svg { width: 100%; height: 80px; background: var(--rialzo); border-radius: 8px; }
+.andamento line { stroke: var(--filo); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-dasharray: 4 4; }
+.andamento polyline { fill: none; stroke: var(--vinta); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.andamento figcaption { color: var(--tenue); font-size: .8rem; margin-top: 4px; }
