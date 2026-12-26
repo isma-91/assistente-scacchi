@@ -1,6 +1,7 @@
 // Autoverifica della logica: node test.mjs
 import assert from 'node:assert/strict';
 import { leggiInfo, uciInSan, testoPunteggio, quota, ricostruisci, risultato, italiano, valore, scegliMossa, livelloAuto, tipoEsito, riepilogo } from './logica.js';
+import { probabilita, giudica, motivi, spiega, domanda } from './spiega.js';
 
 assert.equal(italiano('Nf3'), 'Cf3');
 assert.equal(italiano('Rxe8+'), 'Txe8+');
@@ -95,5 +96,40 @@ const rr = riepilogo([{ esito: 'Vinta', livello: 0 }, { esito: 'Persa per abband
 assert.deepEqual(rr.totale, { vinta: 2, persa: 1, patta: 0 });
 assert.deepEqual(rr.livelli[0], { vinta: 1, persa: 1, patta: 0 });
 assert.deepEqual(rr.livelli[100], { vinta: 1, persa: 0, patta: 0 });
+
+// ---------- Spiegazioni ----------
+assert.equal(probabilita({ cp: 0 }), 50);
+assert.equal(probabilita({ mate: -2 }), 0);
+const fenDopo = (...m) => ricostruisci(m).fen();
+const dice = (v, re) => assert.ok(v.some((t) => re.test(t)), `${re} non trovata in: ${v.join(' | ')}`);
+const nonDice = (v, re) => assert.ok(!v.some((t) => re.test(t)), `${re} di troppo in: ${v.join(' | ')}`);
+
+const R = (cp, ...pv) => [{ n: 1, cp, pv }];
+const trappola = ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nd4', 'Nxe5'];
+dice(motivi(fenDopo(...trappola), 'd8g5'), /Attacca insieme .*(cavallo in e5.*pedone in g2|pedone in g2.*cavallo in e5)/);
+dice(motivi(fenDopo('f3', 'e5', 'g4'), 'd8h4'), /scacco matto/);
+dice(motivi(fenDopo('e4', 'e5'), 'g1f3'), /Sviluppa il cavallo/);
+dice(motivi(fenDopo('e4', 'e5'), 'g1f3'), /Minaccia di catturare il pedone in e5/);
+dice(motivi(fenDopo('e4', 'e5'), 'd1h5'), /pedone in e5/);
+dice(motivi(fenDopo('e4', 'd5'), 'd1g4'), /Espone la donna in g4 alla cattura/);        // l'alfiere in c8 prende la donna
+dice(motivi(fenDopo('e4', 'd5', 'exd5'), 'd8d5'), /Cattura il pedone in d5/);
+dice(motivi(fenDopo('e4', 'e5', 'Nf3', 'Nc6', 'Bb5', 'a6'), 'b5c6'), /alla pari/);
+dice(motivi(fenDopo('e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5'), 'e1g1'), /Arrocca/);
+nonDice(motivi(fenDopo('e4'), 'a7a6'), /Minaccia|Attacca|Cattura|Protegge/);
+dice(motivi('7k/P7/8/8/8/8/8/K7 w - - 0 1', 'a7a8q'), /Promuove il pedone: diventa donna/);
+
+// Il pedone preso in e5 va scalato dal cavallo perso dopo: 3 - 1 - 1 (f7) = 1 punto, non 2.
+const posT = [...trappola.slice(0, 6).map(() => R(30, 'a2a3')), R(100, 'f3d4'), R(90, 'd8g5', 'c4f7', 'e8d8', 'e1g1', 'g5e5', 'd2d3')];
+dice(spiega(trappola, posT, 6).problemi, /circa 1 punto /);
+
+// Giudizi: matto subìto = errore grave; la mossa uguale alla prima riga = migliore; il matto dato non ha righe dopo.
+const barbiere = ['f3', 'e5', 'g4', 'Qh4#'];
+const pos = [R(30, 'e2e4'), R(60, 'e7e5'), R(-70, 'd2d4'), [{ n: 1, mate: 1, pv: ['d8h4'] }], []];
+assert.deepEqual(giudica(barbiere, pos).map((g) => g.tipo), ['imprecisione', 'migliore', 'grave', 'migliore']);
+const s3 = spiega(barbiere, pos, 2);
+dice(s3.problemi, /Permette all'avversario il matto in 1/);
+assert.equal(s3.punizione.mossa, 'Dh4#');
+assert.equal(s3.alternative[0].mossa, 'd4');
+assert.match(domanda(barbiere, pos, 2, 'w'), /mossa mia: g4 \(mossa 2 del Bianco\)/);
 
 console.log('OK, tutti i controlli passano');

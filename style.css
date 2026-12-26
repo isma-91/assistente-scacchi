@@ -187,6 +187,33 @@ dialog .aiuto { color: var(--tenue); font-size: .85rem; margin: 6px 0 16px; }
   .comandi label { font-size: 0; }
 }
 
+/* ---------- Analisi: prende il posto dei consigli quando si rivede una partita ---------- */
+#analisi { grid-area: consigli; min-height: 0; overflow-y: auto; overscroll-behavior: contain; background: var(--superficie); border: 1px solid var(--filo); border-radius: 10px; padding: 8px 10px; font-size: .95rem; }
+#analisi[hidden], .rivedi #consigli { display: none; }
+#analisi h2 { margin: 0 0 4px; color: var(--testo); font-size: 1rem; }
+#analisi h3 { margin: 12px 0 2px; font-size: .9rem; font-weight: 600; color: var(--secondario); }
+#analisi p { margin: 0 0 4px; }
+#analisi .nota { color: var(--tenue); font-size: .85rem; }
+#analisi progress { width: 100%; accent-color: var(--ottone); }
+#analisi .momenti { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+#analisi .alternativa { display: block; width: 100%; text-align: left; margin-bottom: 6px; padding: 8px 10px; }
+#analisi .alternativa[aria-pressed="true"] { border-color: var(--ottone); }
+#analisi .alternativa span { color: var(--secondario); font-variant-numeric: tabular-nums; }
+#analisi small { display: block; font-size: .85rem; }
+b.imprecisione { color: var(--ottone); }
+b.errore { color: #e58a4a; }
+b.grave { color: #ea7565; }
+b.migliore { color: #8cc777; }
+#mosse b { margin-left: 2px; }
+/* Telefono in verticale: scacchiera un po' più piccola e più larghezza al testo. */
+@media (orientation: portrait) {
+  main.rivedi { --lato: max(200px, min(calc(100vw - 48px), calc(100dvh - var(--bordi) - 440px))); grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
+  .rivedi #vista-titolo { font-size: .8rem; }
+}
+@media (orientation: landscape) and (min-height: 501px) {
+  main.rivedi { grid-template-rows: auto minmax(0, 2fr) auto auto minmax(0, 1fr); }
+}
+
 /* ---------- Finestre ---------- */
 dialog { background: var(--superficie); color: var(--testo); border: 1px solid var(--filo); border-radius: 16px; padding: 20px; max-width: min(calc(100vw - 32px), 420px); width: 100%; }
 dialog h2 { color: var(--testo); margin-top: 0; }
