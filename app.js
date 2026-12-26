@@ -236,7 +236,7 @@ function disegnaStato() {
   let t;
   if (pos.isGameOver() || fine) t = 'Partita finita: ' + risultato(pos, p.colore, fine).toLowerCase();
   else if (vista) t = `Mossa ${vista.i} di ${vista.partita.mosse.length}`;
-  else if (tocca_a_me()) t = livello() === 100 ? 'Tocca a te. Scegli un consiglio per vederlo sulla scacchiera' : 'Tocca a te';
+  else if (tocca_a_me()) t = livello() === 100 ? 'Tocca a te: scegli un consiglio' : 'Tocca a te';
   else t = "Tocca all'avversario: inserisci la sua mossa";
   if (!vista && pos.inCheck() && !finita()) t = 'Scacco. ' + t;
   $('#stato').textContent = t;
@@ -251,6 +251,7 @@ function disegnaMosse() {
     righe.push(`<li>${s(i)} ${s(i + 1)}</li>`);
   }
   $('#mosse').innerHTML = righe.join('') || '<li class="vuota">Nessuna mossa</li>';
+  $('#mosse .attuale')?.scrollIntoView({ block: 'nearest' });
 }
 
 function aggiorna() {
@@ -421,4 +422,10 @@ if (salvata) {
   $('#dlg-nuova').showModal();
 }
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  // Versione nuova pronta: la pagina si ricarica da sola (la partita è salvata a ogni mossa). Alla prima visita non serve.
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload());
+  navigator.serviceWorker.register('sw.js').then((r) => {
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); });
+  });
+}

@@ -12,7 +12,9 @@
   --scura: #779556;
   /* Ottone: l'unico accento, segna la mossa scelta */
   --ottone: #e2b04a;
-  --lato: min(calc(100vw - 48px), 560px);
+  /* Lato della scacchiera: tutta la larghezza, lasciando sotto lo spazio per consigli, mosse e comandi. */
+  --bordi: calc(env(safe-area-inset-top) + env(safe-area-inset-bottom));
+  --lato: max(200px, min(calc(100vw - 48px), calc(100dvh - var(--bordi) - 356px)));
   --curva: cubic-bezier(.2, .7, .2, 1);
   color-scheme: dark;
 }
@@ -22,10 +24,24 @@ body {
   background: var(--sfondo);
   color: var(--testo);
   font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
-  padding: env(safe-area-inset-top) 16px calc(32px + env(safe-area-inset-bottom));
+  padding: env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  /* Tutto in una schermata: scorre solo l'elenco delle mosse. */
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
 }
-header, main { max-width: 600px; margin: 0 auto; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px 0 12px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+main {
+  flex: 1; min-height: 0;
+  display: grid; gap: 6px 12px;
+  grid-template: "tavolo tavolo" auto "stato stato" auto "consigli elenco" minmax(0, 1fr) "livello livello" auto "comandi comandi" auto / minmax(0, 1fr) minmax(0, 1fr);
+}
+.tavolo { grid-area: tavolo; }
+#stato { grid-area: stato; }
+#consigli { grid-area: consigli; }
+#livello-bar, #vista-bar { grid-area: livello; }
+.comandi { grid-area: comandi; }
+#elenco { grid-area: elenco; }
 h1 { font-size: 1.3rem; font-weight: 600; margin: 0; }
 h2 { font-size: .95rem; font-weight: 500; color: var(--secondario); margin: 28px 0 8px; }
 nav { display: flex; gap: 8px; }
@@ -84,29 +100,30 @@ button:disabled { opacity: .4; cursor: default; }
 .pezzo.b { color: #1b1b1b; text-shadow: 0 1px 1px rgba(255, 255, 255, .25); }
 
 /* ---------- Consigli ---------- */
-#stato { margin: 16px 0 8px; color: var(--secondario); min-height: 1.45em; }
-#consigli { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+#stato { margin: 0; color: var(--secondario); min-height: 1.45em; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#consigli { list-style: none; padding: 0; margin: 0; display: grid; gap: 4px; align-content: start; }
 #consigli li {
-  display: grid; grid-template-columns: 28px 1fr auto; grid-template-rows: auto auto; column-gap: 12px; align-items: center;
-  background: var(--superficie); border: 1px solid var(--filo); border-radius: 12px; padding: 12px 16px;
+  display: grid; grid-template-columns: auto 1fr auto; column-gap: 8px; align-items: center;
+  background: var(--superficie); border: 1px solid var(--filo); border-radius: 10px; padding: 3px 8px;
   cursor: pointer; transition: background-color .15s var(--curva), border-color .15s var(--curva);
 }
 #consigli li:hover { background: var(--rialzo); }
 #consigli li.sel { background: var(--rialzo); border-color: var(--ottone); }
 #consigli li.attesa { display: block; color: var(--tenue); cursor: default; }
 #consigli .rango {
-  grid-row: span 2; width: 28px; height: 28px; border-radius: 8px;
+  width: 26px; height: 26px; border-radius: 8px;
   display: grid; place-items: center; font-weight: 600; font-size: .9rem;
   background: #333538; color: var(--secondario);
 }
 #consigli li.sel .rango { background: var(--ottone); color: #1b1b1b; }
-#consigli .mossa { font-size: 1.35rem; font-weight: 600; line-height: 1.2; }
-#consigli .punti { grid-row: span 2; font-variant-numeric: tabular-nums; font-weight: 500; color: var(--secondario); }
+#consigli .mossa { font-size: 1.1rem; font-weight: 600; line-height: 1.2; }
+#consigli .punti { font-variant-numeric: tabular-nums; font-weight: 500; color: var(--secondario); }
 #consigli li.sel .punti { color: var(--testo); }
-#consigli .seguito { color: var(--tenue); font-size: .85rem; }
+#consigli .seguito { display: none; color: var(--tenue); font-size: .85rem; }
 
 /* ---------- Livello ---------- */
-#livello-bar { display: flex; gap: 12px; align-items: center; margin-top: 16px; flex-wrap: wrap; }
+#livello-bar { display: flex; gap: 12px; align-items: center; }
+#livello-bar .etichetta { display: none; }
 #livello-bar[hidden] { display: none; }
 #livello-bar .etichetta, #livello-nota { color: var(--secondario); font-size: .95rem; }
 #livello-nota { font-variant-numeric: tabular-nums; }
@@ -119,19 +136,56 @@ button:disabled { opacity: .4; cursor: default; }
 dialog .aiuto { color: var(--tenue); font-size: .85rem; margin: 6px 0 16px; }
 
 /* ---------- Comandi e mosse ---------- */
-.comandi { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-top: 16px; flex-wrap: wrap; }
+.comandi { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.comandi button, .comandi select { padding-inline: 10px; }
 .comandi .gruppo { display: flex; gap: 8px; }
-.comandi label { display: flex; gap: 8px; align-items: center; color: var(--secondario); font-size: .95rem; }
+.comandi label { display: flex; gap: 8px; align-items: center; color: var(--secondario); font-size: 0; min-width: 0; }
+.comandi select { min-width: 0; width: 100%; }
 
-#mosse { columns: 2; column-gap: 24px; padding-left: 2.2em; margin: 0; font-variant-numeric: tabular-nums; color: var(--tenue); }
-#mosse li { padding: 2px 0; }
-#mosse span { color: var(--testo); padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+#elenco { display: flex; flex-direction: column; min-height: 0; background: var(--superficie); border: 1px solid var(--filo); border-radius: 10px; padding: 4px 0 4px 8px; }
+#elenco h2 { margin: 0; font-size: .85rem; }
+#mosse { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-left: 2.2em; margin: 0; font-variant-numeric: tabular-nums; color: var(--tenue); }
+#mosse li { padding: 2px 0; white-space: nowrap; }
+#mosse span { display: inline-block; min-width: 45%; color: var(--testo); padding: 2px 6px; border-radius: 6px; cursor: pointer; }
 #mosse span.attuale { background: var(--rialzo); box-shadow: inset 0 0 0 1px var(--filo); }
-#mosse li.vuota { list-style: none; }
+#mosse li.vuota { list-style: none; margin-left: -2.2em; }
 
-#vista-bar { display: flex; gap: 8px; align-items: center; background: var(--superficie); border: 1px solid var(--filo); padding: 8px; border-radius: 12px; margin-bottom: 12px; }
+#vista-bar { display: flex; gap: 8px; align-items: center; background: var(--superficie); border: 1px solid var(--filo); padding: 2px; border-radius: 12px; }
 #vista-bar[hidden] { display: none; }
 #vista-titolo { flex: 1; font-size: .9rem; color: var(--secondario); padding-left: 4px; }
+
+/* ---------- Schermo largo: tutto a destra della scacchiera ---------- */
+@media (orientation: landscape) {
+  :root { --lato: max(200px, min(calc(100dvh - var(--bordi) - 72px), calc(100vw - 390px))); }
+  header, main { width: 100%; max-width: calc(var(--lato) + 16px + 24px + 400px); margin: 0 auto; }
+  main {
+    gap: 10px 24px;
+    grid-template: "tavolo stato" auto "tavolo consigli" auto "tavolo livello" auto "tavolo comandi" auto "tavolo elenco" minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+  .tavolo { align-items: start; }
+  #livello-bar .etichetta { display: inline; }
+  .comandi { flex-wrap: wrap; }
+  .comandi label { font-size: .95rem; }
+}
+/* Finestra alta: consigli grandi, col seguito della partita. */
+@media (orientation: landscape) and (min-height: 700px) {
+  #consigli { gap: 8px; }
+  #consigli li { grid-template-rows: auto auto; column-gap: 12px; padding: 8px 14px; }
+  #consigli .rango, #consigli .punti { grid-row: span 2; }
+  #consigli .mossa { font-size: 1.35rem; }
+  #consigli .seguito { display: block; }
+}
+/* Telefono in orizzontale: consigli e mosse affiancati. */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root { --lato: max(200px, min(calc(100dvh - var(--bordi) - 68px), 50vw)); }
+  main {
+    gap: 6px 12px;
+    grid-template: "tavolo stato stato" auto "tavolo consigli elenco" minmax(0, 1fr) "tavolo livello livello" auto "tavolo comandi comandi" auto / auto minmax(0, 1fr) minmax(0, 1fr);
+  }
+  #livello-bar .etichetta { display: none; }
+  .comandi { flex-wrap: nowrap; }
+  .comandi label { font-size: 0; }
+}
 
 /* ---------- Finestre ---------- */
 dialog { background: var(--superficie); color: var(--testo); border: 1px solid var(--filo); border-radius: 16px; padding: 20px; max-width: min(calc(100vw - 32px), 420px); width: 100%; }

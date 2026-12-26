@@ -25,13 +25,6 @@
 </header>
 
 <main>
-  <div id="vista-bar" hidden>
-    <span id="vista-titolo"></span>
-    <button id="vista-prima" aria-label="Mossa precedente">&#8249;</button>
-    <button id="vista-dopo" aria-label="Mossa successiva">&#8250;</button>
-    <button id="vista-esci">Torna alla partita</button>
-  </div>
-
   <div class="tavolo">
     <div id="barra" aria-hidden="true"><div id="barra-pieno"></div></div>
     <div id="scacchiera-box">
@@ -54,6 +47,13 @@
     <span id="livello-nota"></span>
   </div>
 
+  <div id="vista-bar" hidden>
+    <span id="vista-titolo"></span>
+    <button id="vista-prima" aria-label="Mossa precedente">&#8249;</button>
+    <button id="vista-dopo" aria-label="Mossa successiva">&#8250;</button>
+    <button id="vista-esci">Torna alla partita</button>
+  </div>
+
   <div class="comandi">
     <div class="gruppo">
       <button id="btn-annulla">Annulla mossa</button>
@@ -68,8 +68,10 @@
     </label>
   </div>
 
-  <h2>Mosse</h2>
-  <ol id="mosse"></ol>
+  <section id="elenco">
+    <h2>Mosse</h2>
+    <ol id="mosse"></ol>
+  </section>
 </main>
 
 <dialog id="dlg-nuova">
